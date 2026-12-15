@@ -1,158 +1,168 @@
 ---
 name: look-closer
-version: 1.0.0
-description: Re-compare a UI implementation against a reference image when the user says it doesn't match, "look closer", or points out a gap, spacing, or element difference. Forces a measured, element-by-element diff instead of a "close enough" verdict. Use when the user shares an inspo/reference screenshot next to a bad result, or a screenshot of a shipped UI that is visibly broken (overflow, clipped or escaping content, collapsibles and dialogs that don't contain their children).
+version: 2.0.0
+description: Rebuild a UI so it actually matches a reference image after a first attempt was wrong. Use when the user says "look closer", says it doesn't match the inspo/reference, points at a gap, padding, icon, color, or element, or shares a screenshot of a shipped UI that is visibly broken (overflow, escaping content, duplicate or wrong components). Forces a structure-first, measured, element-by-element comparison and a rendered side-by-side check instead of a "close enough" verdict.
 ---
 
 # Look Closer
 
 ## Purpose
 
-The user has a reference (inspo) image and an implementation that is not faithful to it. A previous pass already declared it "matches" or "tiny difference". That verdict was wrong. Redo the comparison at the level of detail the user is seeing.
+A UI was built from a reference and the user can see it is wrong. A previous pass probably already said "matches" or "tiny difference". That verdict was wrong. Redo the comparison at the level of detail the user sees, fix every difference in one pass, and prove it with a rendered side-by-side.
 
-## Why this skill exists
+## The one big idea
 
-Typical failure: the agent glances at both images, sees the same card, same width, same text, and says "near identical". Meanwhile the user sees:
+**The reference is a spec for structure, not only for style.**
 
-- an extra element that is not in the reference (a close X, a badge)
-- a different element in the same slot (pulsing dot where the reference has a dot-grid loader)
-- an element on the wrong side (left vs right)
-- vertical gaps that are visibly looser than the reference (title to subtext)
-- reference details copied from memory instead of from the image
-- the right hue but the wrong color treatment: a solid orange fill with white text where the reference is a translucent orange tint with orange text
-- browser or OS defaults leaking through (native blue `::selection`, spellcheck squiggles) because the custom state was never styled
-- inner padding that is not symmetric, or children that don't share the card's content edges (a button a few px narrower than the content box, header actions inset from the right edge, body text wrapping early because of a stray max-width)
-- a lookalike icon: curved arrow where the reference has a right-angle arrow, wrong stroke weight, size, or icon-to-label gap
-- the wrong variant of a component: a dark neutral message bubble where the reference is the accent-blue bubble with white text
-- a dialog whose border is narrower than its own content: inputs, description text, code preview and footer buttons spill past the card edge while the card background stops short
-- a collapsible or expandable region (e.g. "Preview what will be sent") shipped without ever being opened, so its overflow, scroll and sizing were never seen
-- a "fix" that swaps one wrong icon for another (curved arrow became a left-pointing arrow where the reference points right) while the bubble color stayed wrong
-- a small label (e.g. "Steer") whose right edge, gap above the bubble, size or gray level differs from the reference
-- a requested addition (snooze icon, extra action) dropped in without being fitted to the reference's layout grid
-- a state (selection, hover, focus, active, disabled) judged from one screenshot of the resting UI
+Most failed attempts do not fail on pixels. They fail because the agent mapped its own data model or the request wording onto the UI and treated the reference as a vibe. Examples of what that produces: a list *group* rendered as a status row with a chevron, a second duplicate card, an "In Progress" label where the reference shows a small status circle per row. Styling the wrong component well is wasted work.
 
-Matching overall size and copy is not matching the design.
+So work in this order and do not skip ahead: **structure, slots, variants and states, geometry, type and color, icons, motion.**
 
 ## Rules
 
-1. **Never say "matches", "tiny", "near identical", or "close enough" before completing the checklist below.** The user's complaint is evidence you missed something. Assume the diff is larger than you think.
-2. **Treat the reference as source of truth.** If the reference lacks an element, remove it. If it has one, add it. Do not keep extras "because the team added them" unless the user said so.
-3. **Read the reference image itself, not your earlier description of it.** Open the file again and inspect it.
-4. **Measure, do not eyeball.** Gaps, padding, radii, and font sizes are numbers.
-5. **Do the whole list in one pass.** The user has said "look closer" because they are tired of one-fix-per-round.
+1. Never say "matches", "tiny", "near identical", or "close enough" before finishing the procedure. The complaint is evidence you missed something. Assume the diff is bigger than you think.
+2. The reference wins. If it lacks an element, remove it. If it has one, add it. Do not keep extras (a chevron, an X, a status label, a second card) unless the user explicitly asked for them. Requested additions get fitted into the reference's layout rules, not bolted on.
+3. Look at the reference image again. Do not work from your earlier description of it.
+4. Measure, do not eyeball. Gaps, insets, radii, sizes, and colors are numbers.
+5. Fix the whole list in one pass. The user wrote "look closer" because one-fix-per-round is the problem.
+6. Check the actual rendered result at the actual state. Code review is not verification.
 
 ## Procedure
 
-### 1. Get both images side by side
+### 0. Find both images
 
-- Locate the reference (inspo) and the current result. If the result is only in code, render and screenshot it at the same viewport and device scale as the reference.
-- If either image is missing, ask for it. Do not compare against a recollection.
-- Crop both to the same region and zoom in (2x-4x) on each sub-area.
+- Reference: look in the conversation attachments first, then saved files (names like `*-ref.png`, `inspo`, `reference`) near the component or in the project. Past attempts missed the reference by searching only saved files. If it truly is not there, ask. Never compare against a recollection.
+- Result: render the real component and screenshot it at the same viewport width and device scale as the reference. If the user attached a screenshot of the shipped result, use that to see the bug, then reproduce it yourself.
+- Open both at full size and zoom into every region (2x to 4x). Use the helper in step 6 to crop identical regions of both.
 
-### 2. Build the element inventory
+### 1. Structure pass (before any styling)
 
-List every visible element in the reference, then every one in the result. For each, record:
+Answer these in plain words for the reference, then for the result:
 
-| Element | Reference | Result | Diff |
+- What are the components? (card, group header, row, bubble, label, button, footer) How many of each? Which contain which?
+- What is repeated, and what is the repeating unit?
+- Is anything in the result that the reference does not have? (extra chevron, extra card, collapsed empty duplicate, status text in a header, X button, skeleton rows)
+- Is anything in the reference that the result lacks?
+- Is a group header in the reference a quiet label (small tinted chip + muted name) while the result made it a full row with status and chevron? Group, row, and header are different components; match the right one.
+
+Fix the structure first. If the structure is wrong, stop comparing paddings.
+
+### 2. Slot map
+
+For every slot in the reference, record what fills it and what fills the same slot in the result. Do not move data between slots.
+
+| Slot | Reference | Result | Diff |
 |---|---|---|---|
+| Row line 1 left | title, primary color, bold when unread | | |
+| Row line 2 left | status icon + status text (muted, or purple for "Export ready") | | |
+| Row trailing top | age ("4h") or dots on hover | | |
+| Row trailing bottom | environment icon + status circle | | |
+| Group header | small green chip "MO" + muted name, nothing else | | |
 
-Cover at minimum:
+Typical slot mistakes: status text promoted into a header, per-row status circle replaced by one text label, age replaced by "Just now" in a different slot, trailing icons dropped.
 
-- **Presence**: anything in one but not the other (icons, close buttons, dots, dividers, shadows, stacked cards)
-- **Slot and side**: where each element sits (left/right, top/bottom, aligned to what)
-- **Type**: static dot vs animated loader vs icon vs text. Name the exact component or animation if the codebase already has it (e.g. the loading grid used on login buttons).
-- **Copy**: exact characters, casing, punctuation
-- **Typography**: size, weight, color/opacity, line-height
-- **Spacing**: padding on all four sides, gap between each pair of stacked or adjacent items, margin to neighbors (toolbar, screen edge)
-- **Shape**: width, height, radius, border color and width, background, shadow
-- **Icons**: identify the exact glyph, not the category. Direction and orientation (pointing right vs left, flipped or rotated), corner style (sharp vs curved), arrowhead shape, stroke weight, size relative to adjacent text, color/opacity, and the gap between icon and label. Zoom to 4x on the icon. Find the real icon in the product's icon set or the reference asset and reuse it; never substitute a "similar" icon from a library.
-- **Component variant**: which variant of the component is shown (sender vs receiver bubble, primary vs secondary button, accent vs neutral fill). Match fill color, text color, radius and padding of that variant.
-- **Small labels and captions**: where they anchor (their right or left edge vs the element below), vertical gap to that element, font size, and gray level.
-- **Containment**: every child's box sits inside its container's box. Text never crosses a border, footers and action rows live inside the card, code/preview blocks scroll or wrap internally instead of widening the parent, and the container's background and border cover all its content.
-- **Expandable regions**: open every collapsible, accordion, dropdown and popover and inspect the opened state at the real viewport size, with realistic long content (long JSON, long strings, many rows).
-- **Content edges**: find the card's left and right content edges in the reference (title left, button left/right, progress bar, header action right). Every child should land on those same two lines. Measure left inset and right inset separately; they should usually be equal. Check that full-width children (buttons, bars, inputs) fill the content box exactly, that header actions sit flush to the right edge, and that body text wraps at the content width, not a narrower one.
-- **Control weight**: button height, label color and weight, border contrast, background vs card, radius. A button that is the right width but dimmer, shorter, or lower-contrast is still wrong.
-- **Color treatment**: not just the hue. Record fill opacity (solid vs translucent tint), text color inside the fill (white vs accent), border, and how it sits on light/dark backgrounds. Sample actual pixel values from the reference.
-- **States**: selection, hover, focus, active, disabled, loading, error. Check every state the reference shows, and any the user's screenshot implies. Confirm no native default (blue selection highlight, focus ring, spellcheck underline, scrollbar) is showing where the reference has custom styling.
-- **Highlight/selection details**: corner radius, horizontal and vertical padding of the highlight, whether adjacent highlights merge, and whether the highlight covers the same character span.
-- **Motion**: what animates, which animation, duration/easing, what triggers it
-- **Neighbors**: elements above/below that affect position (the toolbar the card docks to, a second card underneath)
+### 3. Variant and state matrix
 
-When the user asked for extra elements beyond the reference (e.g. a snooze action), keep the reference's layout rules and fit the additions into them: same content edges, same gaps, same control sizing. Additions are not an excuse to loosen the grid.
+Repeated items come in variants. List every variant the reference shows and check each one:
 
-### 3. Rank and measure the diffs
+- default, selected or hover (lighter rounded background), unread (bold title), loading, error or needs-attention, ready or done
+- per variant: title weight and color, meta line icon and color, trailing icons, row background
+- for controls: primary vs secondary, hover, focus, disabled, loading
+- for text selection or highlight: translucent tint with accent text vs solid fill with white text, radius, padding. No native blue `::selection`, focus ring, or spellcheck underline leaking through on any surface.
 
-For every row with a diff, write the actual numbers: `title→subtext gap: ref ~4px, result ~10px`. Use pixel measurement on the screenshots or computed styles in the DOM. Order by how visible the diff is.
+Open every collapsible, dropdown, and popover. Inspect the opened state with long realistic content.
 
-### 4. Reuse before inventing
+### 4. Element inventory with measurements
 
-If the reference shows an animation or component that already exists in the product (loader from login buttons, existing icon set, existing spacing tokens), find it with search and reuse it. Do not approximate it.
+For every visible element record reference value, result value, and the diff:
 
-### 5. Fix everything in the table
+- **Presence and count**: items, cards, rows. Look for duplicates and empty shells.
+- **Slot and side**: left/right, top/bottom, anchored to what.
+- **Content edges**: find the left and right content lines of the reference. Title, bars, buttons, and header actions must all land on them. Measure left and right insets separately (usually equal). Full-width children must fill the content box exactly. Header actions sit flush to the right edge. Body text wraps at the content width, not a stray narrower `max-width`.
+- **Spacing**: padding on four sides, gap between every stacked or adjacent pair, margin to neighbors.
+- **Width budget**: which element gets the flexible space. Primary text should not truncate ("Working ...") when the reference shows the full name in the same width. Trailing items are fixed, text flexes.
+- **Shape**: width, height, radius, border width and color, background, shadow.
+- **Typography**: size, weight, line-height, case, exact characters and punctuation, color or opacity.
+- **Color treatment**: not just hue. Fill opacity (solid vs translucent tint), text color inside the fill, border. Sample pixels from the reference with the helper.
+- **Icons**: the exact glyph, not the category. Direction and orientation (right vs left, flipped, rotated), corner style (sharp vs curved), arrowhead, stroke weight, size against adjacent text, opacity, icon-to-label gap. Zoom to 4x on the reference icon. Reuse the real icon from the product's icon set or the reference asset. Never substitute a "similar" one.
+- **Control weight**: button height, label color and weight, border contrast, fill vs card. Right width but dimmer or shorter is still wrong.
+- **Small labels and captions**: which edge they anchor to, vertical gap to the element below, size, gray level.
+- **Component variant**: sender vs receiver bubble, accent vs neutral fill, etc.
+- **Containment**: every child sits inside its container, text never crosses a border, footers live inside the card, code or preview blocks scroll internally.
+- **Motion**: which animation, duration, easing, trigger. If the product already has it (a loader from login buttons), find it and reuse it.
+- **Neighbors**: what the card docks to, what peeks in below (skeleton rows, a second card).
 
-Apply all fixes together. Remove extras, swap wrong elements, correct slots, tighten gaps to the measured values, reuse the existing animation.
+### 5. Fix everything in the tables
 
-### 6. Verify visually
+Remove extras, swap wrong components, put data in the right slots, correct insets and gaps to the measured numbers, reuse existing components and animations, fix the cause of overflow (container width, `min-width: 0`, `overflow`, flex and grid sizing) rather than the symptom.
 
-Every fix is a chance to get a different thing wrong. After each change, re-run the full inventory, not only the row you just touched. Confirm the previous diffs are actually gone (a bubble that was dark gray is now the reference blue) and that nothing new broke (an icon fixed in shape but now mirrored).
+Render with fixture content equal to the reference's content (same titles, statuses, counts) so the comparison is like for like. Then also render a stress case (long names, many rows) to check truncation and containment.
 
-- Re-render at the same viewport and scale and screenshot.
-- Put reference and result next to each other (or overlay at 50% opacity) and compare each row of the inventory again.
-- Check the animation actually runs, not just the first frame.
-- If any row still differs, go back to step 5. Do not report until every row is resolved or explicitly flagged.
+### 6. Verify with a rendered comparison
+
+Use the helper (needs only Pillow). Resolve the script path from this skill's directory:
+
+```bash
+python3 -I scripts/compare.py sbs REF.png RESULT.png OUT_DIR --width 900
+python3 -I scripts/compare.py sbs REF.png RESULT.png OUT_DIR --crop 0,0,0.5,0.3 --zoom 3
+python3 -I scripts/compare.py probe REF.png 90,73 1165,229
+```
+
+`sbs` writes `side_by_side.png`, `overlay.png` (ghosting shows misalignment), and `diff.png` (only meaningful for the same crop of the same content). Open them with the image viewer and look.
+
+Then:
+
+1. Re-run the whole inventory against the new render, not only the rows you touched. Confirm old diffs are really gone and nothing new broke (an icon fixed in shape but now mirrored, a bubble still the wrong color).
+2. Capture every state: default, selected or hover, unread, error, and every opened collapsible.
+3. For overflow bugs, also check containment in code, e.g. in Playwright flag any child whose bounding box leaves its parent and any element with `scrollWidth > clientWidth`.
+4. Check motion actually runs, not just the first frame. If you cannot verify it, say so.
+5. Play the user: scan the result for 5 seconds, then name the first five things you would complain about. If you can name any, go back to step 5.
+
+### 7. Report
+
+Short and honest:
+
+```
+Compared against <reference>. Found N differences:
+1. <component/slot>: was <X>, reference is <Y>. Fixed.
+2. ...
+Not matched / needs your call: <item or "none">
+Verified: <states captured>. Side-by-side: <path>
+```
+
+Do not minimize. State the diffs and fixes. Do not report "sent to team" or "done" without having looked at the render.
 
 ## No reference? Audit the shipped screenshot
 
-Sometimes the user shares only a screenshot of something that shipped broken. Run the same discipline without a reference:
+When the user only shares a screenshot of something broken, run the same discipline:
 
-1. Look at the whole screenshot, not the region you last edited. Name every visual defect you can see, in plain words, before touching code.
-2. Reproduce it: render the real component in the real state (collapsible open, long content, narrow and wide viewports) and screenshot it.
-3. Check containment programmatically, not by eye. For example in Playwright, flag any element whose bounding box leaves its parent's, and any element with `scrollWidth > clientWidth`:
+1. Look at the whole screenshot, not the region you last edited. List every visible defect in plain words before touching code.
+2. Reproduce it in the real state (opened collapsible, long content, narrow and wide viewports).
+3. Fix the cause, re-screenshot every state, confirm the container holds all its content.
 
-```js
-const bad = await page.evaluate(() => {
-  const out = [];
-  for (const el of document.querySelectorAll('[role=dialog] *')) {
-    const p = el.parentElement.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    if (r.width && (r.left < p.left - 1 || r.right > p.right + 1)) out.push(el.tagName + '.' + el.className);
-  }
-  return out;
-});
-```
+## Failure catalog (real cases, use as a checklist)
 
-4. Fix the cause (container width, `min-width: 0`, `overflow`, flex/grid sizing, `max-width` on the dialog and its children), not the symptom.
-5. Re-screenshot every state, including the opened collapsible, and confirm the container now holds everything.
-
-## Report format
-
-Keep it short and honest:
-
-```
-Compared against <reference file>. Found N differences:
-1. <element>: was <X>, reference is <Y>. Fixed.
-2. ...
-Still different / needs your call: <item, or "none">
-Screenshot: <path>
-```
-
-Do not minimize ("tiny", "minor"). State the diffs and the fixes.
+| Case | What shipped | What the reference had |
+|---|---|---|
+| Reconnecting card | pulsing dot left, X at right, loose title gap | dot-grid loader in the right slot (same animation as login buttons), tight gap, same card width |
+| Text selection | native blue with spellcheck squiggles, then solid orange with white text | translucent orange tint, orange text, small radius, on every surface (transcript, bubbles, composer) |
+| Update card | actions inset from right edge, early text wrap, dim short button, skeleton row peeking out | everything on shared left and right content edges, button exactly full width, white label, no neighbor leaking |
+| "Steer" bubble | curved arrow, then left-pointing arrow, dark neutral bubble | sharp right-angle arrow pointing right, accent-blue bubble with white text, label aligned to the bubble |
+| Report dialog | card narrower than its content; inputs, text, preview, footer spilled out; collapsible never opened | everything contained, preview scrolls inside the card |
+| Project list | group rendered as a status row (big gray "WO" chip, truncated bold name, "In Progress", chevron), duplicate collapsed card, per-row status label | small green chip + muted full name only, rows with title, meta line, age, environment icon and status circle, selected and unread variants |
 
 ## Anti-patterns
 
-- Answering "how big is the difference?" with a vibe instead of a table
-- Fixing only the one thing the user named last, leaving other diffs for the next round
-- Keeping a teammate's or earlier agent's additions that the reference does not have
-- Comparing screenshots at different widths or device scales
-- Fixing one row, screenshotting only that row, and reporting done while other known diffs persist
-- Replacing a wrong icon with a different wrong icon (wrong direction, wrong corner) without zooming in on the reference first
-- Shipping a dialog, popover or collapsible without opening it and screenshotting the real state
-- Judging layout from code or a cropped screenshot instead of the whole component
-- Swapping in a lookalike icon (curved vs right-angle arrow) because it "means the same thing"
-- Reusing the nearest existing component variant instead of the one in the reference
-- Adding a user-requested element (snooze, dismiss, extra action) and leaving the rest of the layout at its own padding instead of re-fitting it to the reference grid
-- Leaving neighbors from the old UI (skeleton rows, second cards) peeking in where the reference shows none
-- Matching the accent hue and calling the color done while fill opacity and text color differ
-- Styling one surface (e.g. the transcript) and leaving others (chat bubbles, composer input) on browser defaults
-- Declaring success from code review without rendering
-- Delegating the fix and reporting "sent to team" without having checked the result against the reference
+- Answering "how big is the difference?" with a vibe instead of a table.
+- Fixing only the thing the user named last.
+- Matching the accent hue and calling the color done while fill opacity and text color differ.
+- Styling one surface and leaving others on browser defaults.
+- Swapping in a lookalike icon or the nearest existing component variant.
+- Replacing a wrong icon with a different wrong one without zooming into the reference.
+- Keeping a teammate's or earlier agent's additions the reference does not have.
+- Mapping your data model onto the UI (group status, chevrons, labels) instead of the reference's structure.
+- Fixing one row, screenshotting only that row, and reporting done.
+- Comparing screenshots at different widths or device scales, or with different content.
+- Shipping a dialog, popover, or collapsible without opening it in the real state.
+- Judging layout from code or a cropped screenshot.
+- Reporting success without rendering.
