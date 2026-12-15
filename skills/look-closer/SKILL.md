@@ -21,6 +21,8 @@ Typical failure: the agent glances at both images, sees the same card, same widt
 - reference details copied from memory instead of from the image
 - the right hue but the wrong color treatment: a solid orange fill with white text where the reference is a translucent orange tint with orange text
 - browser or OS defaults leaking through (native blue `::selection`, spellcheck squiggles) because the custom state was never styled
+- inner padding that is not symmetric, or children that don't share the card's content edges (a button a few px narrower than the content box, header actions inset from the right edge, body text wrapping early because of a stray max-width)
+- a requested addition (snooze icon, extra action) dropped in without being fitted to the reference's layout grid
 - a state (selection, hover, focus, active, disabled) judged from one screenshot of the resting UI
 
 Matching overall size and copy is not matching the design.
@@ -57,11 +59,15 @@ Cover at minimum:
 - **Typography**: size, weight, color/opacity, line-height
 - **Spacing**: padding on all four sides, gap between each pair of stacked or adjacent items, margin to neighbors (toolbar, screen edge)
 - **Shape**: width, height, radius, border color and width, background, shadow
+- **Content edges**: find the card's left and right content edges in the reference (title left, button left/right, progress bar, header action right). Every child should land on those same two lines. Measure left inset and right inset separately; they should usually be equal. Check that full-width children (buttons, bars, inputs) fill the content box exactly, that header actions sit flush to the right edge, and that body text wraps at the content width, not a narrower one.
+- **Control weight**: button height, label color and weight, border contrast, background vs card, radius. A button that is the right width but dimmer, shorter, or lower-contrast is still wrong.
 - **Color treatment**: not just the hue. Record fill opacity (solid vs translucent tint), text color inside the fill (white vs accent), border, and how it sits on light/dark backgrounds. Sample actual pixel values from the reference.
 - **States**: selection, hover, focus, active, disabled, loading, error. Check every state the reference shows, and any the user's screenshot implies. Confirm no native default (blue selection highlight, focus ring, spellcheck underline, scrollbar) is showing where the reference has custom styling.
 - **Highlight/selection details**: corner radius, horizontal and vertical padding of the highlight, whether adjacent highlights merge, and whether the highlight covers the same character span.
 - **Motion**: what animates, which animation, duration/easing, what triggers it
 - **Neighbors**: elements above/below that affect position (the toolbar the card docks to, a second card underneath)
+
+When the user asked for extra elements beyond the reference (e.g. a snooze action), keep the reference's layout rules and fit the additions into them: same content edges, same gaps, same control sizing. Additions are not an excuse to loosen the grid.
 
 ### 3. Rank and measure the diffs
 
@@ -102,6 +108,8 @@ Do not minimize ("tiny", "minor"). State the diffs and the fixes.
 - Fixing only the one thing the user named last, leaving other diffs for the next round
 - Keeping a teammate's or earlier agent's additions that the reference does not have
 - Comparing screenshots at different widths or device scales
+- Adding a user-requested element (snooze, dismiss, extra action) and leaving the rest of the layout at its own padding instead of re-fitting it to the reference grid
+- Leaving neighbors from the old UI (skeleton rows, second cards) peeking in where the reference shows none
 - Matching the accent hue and calling the color done while fill opacity and text color differ
 - Styling one surface (e.g. the transcript) and leaving others (chat bubbles, composer input) on browser defaults
 - Declaring success from code review without rendering
