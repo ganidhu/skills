@@ -24,6 +24,7 @@ Typical failure: the agent glances at both images, sees the same card, same widt
 - inner padding that is not symmetric, or children that don't share the card's content edges (a button a few px narrower than the content box, header actions inset from the right edge, body text wrapping early because of a stray max-width)
 - a lookalike icon: curved arrow where the reference has a right-angle arrow, wrong stroke weight, size, or icon-to-label gap
 - the wrong variant of a component: a dark neutral message bubble where the reference is the accent-blue bubble with white text
+- a "fix" that swaps one wrong icon for another (curved arrow became a left-pointing arrow where the reference points right) while the bubble color stayed wrong
 - a small label (e.g. "Steer") whose right edge, gap above the bubble, size or gray level differs from the reference
 - a requested addition (snooze icon, extra action) dropped in without being fitted to the reference's layout grid
 - a state (selection, hover, focus, active, disabled) judged from one screenshot of the resting UI
@@ -62,7 +63,7 @@ Cover at minimum:
 - **Typography**: size, weight, color/opacity, line-height
 - **Spacing**: padding on all four sides, gap between each pair of stacked or adjacent items, margin to neighbors (toolbar, screen edge)
 - **Shape**: width, height, radius, border color and width, background, shadow
-- **Icons**: identify the exact glyph, not the category. Corner style (sharp vs curved), arrowhead shape, stroke weight, size relative to adjacent text, color/opacity, and the gap between icon and label. Zoom to 4x on the icon. Find the real icon in the product's icon set or the reference asset and reuse it; never substitute a "similar" icon from a library.
+- **Icons**: identify the exact glyph, not the category. Direction and orientation (pointing right vs left, flipped or rotated), corner style (sharp vs curved), arrowhead shape, stroke weight, size relative to adjacent text, color/opacity, and the gap between icon and label. Zoom to 4x on the icon. Find the real icon in the product's icon set or the reference asset and reuse it; never substitute a "similar" icon from a library.
 - **Component variant**: which variant of the component is shown (sender vs receiver bubble, primary vs secondary button, accent vs neutral fill). Match fill color, text color, radius and padding of that variant.
 - **Small labels and captions**: where they anchor (their right or left edge vs the element below), vertical gap to that element, font size, and gray level.
 - **Content edges**: find the card's left and right content edges in the reference (title left, button left/right, progress bar, header action right). Every child should land on those same two lines. Measure left inset and right inset separately; they should usually be equal. Check that full-width children (buttons, bars, inputs) fill the content box exactly, that header actions sit flush to the right edge, and that body text wraps at the content width, not a narrower one.
@@ -89,6 +90,8 @@ Apply all fixes together. Remove extras, swap wrong elements, correct slots, tig
 
 ### 6. Verify visually
 
+Every fix is a chance to get a different thing wrong. After each change, re-run the full inventory, not only the row you just touched. Confirm the previous diffs are actually gone (a bubble that was dark gray is now the reference blue) and that nothing new broke (an icon fixed in shape but now mirrored).
+
 - Re-render at the same viewport and scale and screenshot.
 - Put reference and result next to each other (or overlay at 50% opacity) and compare each row of the inventory again.
 - Check the animation actually runs, not just the first frame.
@@ -114,6 +117,8 @@ Do not minimize ("tiny", "minor"). State the diffs and the fixes.
 - Fixing only the one thing the user named last, leaving other diffs for the next round
 - Keeping a teammate's or earlier agent's additions that the reference does not have
 - Comparing screenshots at different widths or device scales
+- Fixing one row, screenshotting only that row, and reporting done while other known diffs persist
+- Replacing a wrong icon with a different wrong icon (wrong direction, wrong corner) without zooming in on the reference first
 - Swapping in a lookalike icon (curved vs right-angle arrow) because it "means the same thing"
 - Reusing the nearest existing component variant instead of the one in the reference
 - Adding a user-requested element (snooze, dismiss, extra action) and leaving the rest of the layout at its own padding instead of re-fitting it to the reference grid
