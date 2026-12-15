@@ -1,0 +1,100 @@
+---
+name: look-closer
+version: 1.0.0
+description: Re-compare a UI implementation against a reference image when the user says it doesn't match, "look closer", or points out a gap, spacing, or element difference. Forces a measured, element-by-element diff instead of a "close enough" verdict. Use when the user shares an inspo/reference screenshot next to a bad result.
+---
+
+# Look Closer
+
+## Purpose
+
+The user has a reference (inspo) image and an implementation that is not faithful to it. A previous pass already declared it "matches" or "tiny difference". That verdict was wrong. Redo the comparison at the level of detail the user is seeing.
+
+## Why this skill exists
+
+Typical failure: the agent glances at both images, sees the same card, same width, same text, and says "near identical". Meanwhile the user sees:
+
+- an extra element that is not in the reference (a close X, a badge)
+- a different element in the same slot (pulsing dot where the reference has a dot-grid loader)
+- an element on the wrong side (left vs right)
+- vertical gaps that are visibly looser than the reference (title to subtext)
+- reference details copied from memory instead of from the image
+
+Matching overall size and copy is not matching the design.
+
+## Rules
+
+1. **Never say "matches", "tiny", "near identical", or "close enough" before completing the checklist below.** The user's complaint is evidence you missed something. Assume the diff is larger than you think.
+2. **Treat the reference as source of truth.** If the reference lacks an element, remove it. If it has one, add it. Do not keep extras "because the team added them" unless the user said so.
+3. **Read the reference image itself, not your earlier description of it.** Open the file again and inspect it.
+4. **Measure, do not eyeball.** Gaps, padding, radii, and font sizes are numbers.
+5. **Do the whole list in one pass.** The user has said "look closer" because they are tired of one-fix-per-round.
+
+## Procedure
+
+### 1. Get both images side by side
+
+- Locate the reference (inspo) and the current result. If the result is only in code, render and screenshot it at the same viewport and device scale as the reference.
+- If either image is missing, ask for it. Do not compare against a recollection.
+- Crop both to the same region and zoom in (2x-4x) on each sub-area.
+
+### 2. Build the element inventory
+
+List every visible element in the reference, then every one in the result. For each, record:
+
+| Element | Reference | Result | Diff |
+|---|---|---|---|
+
+Cover at minimum:
+
+- **Presence**: anything in one but not the other (icons, close buttons, dots, dividers, shadows, stacked cards)
+- **Slot and side**: where each element sits (left/right, top/bottom, aligned to what)
+- **Type**: static dot vs animated loader vs icon vs text. Name the exact component or animation if the codebase already has it (e.g. the loading grid used on login buttons).
+- **Copy**: exact characters, casing, punctuation
+- **Typography**: size, weight, color/opacity, line-height
+- **Spacing**: padding on all four sides, gap between each pair of stacked or adjacent items, margin to neighbors (toolbar, screen edge)
+- **Shape**: width, height, radius, border color and width, background, shadow
+- **Motion**: what animates, which animation, duration/easing, what triggers it
+- **Neighbors**: elements above/below that affect position (the toolbar the card docks to, a second card underneath)
+
+### 3. Rank and measure the diffs
+
+For every row with a diff, write the actual numbers: `title→subtext gap: ref ~4px, result ~10px`. Use pixel measurement on the screenshots or computed styles in the DOM. Order by how visible the diff is.
+
+### 4. Reuse before inventing
+
+If the reference shows an animation or component that already exists in the product (loader from login buttons, existing icon set, existing spacing tokens), find it with search and reuse it. Do not approximate it.
+
+### 5. Fix everything in the table
+
+Apply all fixes together. Remove extras, swap wrong elements, correct slots, tighten gaps to the measured values, reuse the existing animation.
+
+### 6. Verify visually
+
+- Re-render at the same viewport and scale and screenshot.
+- Put reference and result next to each other (or overlay at 50% opacity) and compare each row of the inventory again.
+- Check the animation actually runs, not just the first frame.
+- If any row still differs, go back to step 5. Do not report until every row is resolved or explicitly flagged.
+
+## Report format
+
+Keep it short and honest:
+
+```
+Compared against <reference file>. Found N differences:
+1. <element>: was <X>, reference is <Y>. Fixed.
+2. ...
+Still different / needs your call: <item, or "none">
+Screenshot: <path>
+```
+
+Do not minimize ("tiny", "minor"). State the diffs and the fixes.
+
+## Anti-patterns
+
+- Answering "how big is the difference?" with a vibe instead of a table
+- Fixing only the one thing the user named last, leaving other diffs for the next round
+- Keeping a teammate's or earlier agent's additions that the reference does not have
+- Comparing screenshots at different widths or device scales
+- Declaring success from code review without rendering
+- Delegating the fix and reporting "sent to team" without having checked the result against the reference
