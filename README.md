@@ -34,6 +34,7 @@ npx skills add ganidhu/skills --skill reverse-animate
 | Skill | What it does |
 | --- | --- |
 | [reverse-animate](./skills/reverse-animate) | Screen recording → GSAP / CSS / Framer Motion, with optical-flow timing and a render-back fidelity score |
+| [concise-linear-tickets](./skills/concise-linear-tickets) | Writes Linear tickets as short, plain-language reads: what changes, what is waiting on whom, and PR status |
 
 ## Creating a skill
 

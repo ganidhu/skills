@@ -15,6 +15,7 @@
     "video"
   ],
   "skills": [
-    "./skills/reverse-animate"
+    "./skills/reverse-animate",
+    "./skills/concise-linear-tickets"
   ]
 }
